@@ -35,12 +35,11 @@ AVANT="$(git rev-parse HEAD)"
 git merge --ff-only "$CIBLE_SHA"
 docker compose config --quiet
 # Les volumes ./data et ./cookies et les secrets .env ne sont pas effacés.
-docker compose up -d --build --wait --wait-timeout 240
+docker compose up -d --build --remove-orphans --wait --wait-timeout 240
 curl --fail --silent --show-error --max-time 10 -o /dev/null http://127.0.0.1:3012/api/session
-curl --fail --silent --show-error --max-time 10 -o /dev/null http://127.0.0.1:3015/api/session
 
 # Ne changer la config nginx que si le dépôt l'a réellement modifiée.
-if git diff --name-only "$AVANT" "$CIBLE_SHA" -- deploiement/nginx.conf deploiement/nginx-telechargement.conf deploiement/nginx.sh \
+if git diff --name-only "$AVANT" "$CIBLE_SHA" -- deploiement/nginx.conf deploiement/nginx.sh \
   | grep -q .; then
   bash deploiement/nginx.sh
 fi

@@ -15,7 +15,7 @@ Document de référence versionné pour éviter les doubles attributions. Copie 
 | 3012/tcp | Quiz Pub | quizpub.soleiljaune.be | Déclaré, à conserver |
 | 3013/tcp | Montage Vidéo | montage.soleiljaune.be | Déclaré, à conserver |
 | **3014/tcp** | **Comptes** | **comptes.soleiljaune.be** | **Réservé à Comptes : NE PAS réutiliser** |
-| **3015/tcp** | **YT téléchargeur** | **telechargement.soleiljaune.be** | **Actif (conteneur healthy, vérifié sur VPS)** |
+| 3015/tcp | (ancien YT téléchargeur) | — | Libéré le 11 décembre 2026 : le téléchargeur tourne sur le PC |
 | 3020/tcp | Holberton Révision | revision-hbtn.soleiljaune.be | Conteneur actif, constaté sur VPS |
 | 5380/tcp | Console Technitium | 127.0.0.1 uniquement | Déclaré si Protego actif |
 | 8090/tcp | PocketBase (Gringotts) | 127.0.0.1 uniquement | Déclaré si Gringotts actif |

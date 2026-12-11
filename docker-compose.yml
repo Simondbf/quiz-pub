@@ -1,7 +1,6 @@
-# Deux sites, une seule image :
-#   - quiz-pub : le quiz de pubs (port 3012) ;
-#   - telechargement : le YT téléchargeur, vidéos et musiques à enregistrer (port 3015),
-#     qui peut envoyer une vidéo au quiz d'un clic.
+# Le quiz de pubs (port 3012).
+# Le YT téléchargeur ne tourne plus sur le VPS (YouTube y bloque l'adresse du
+# serveur) : il se lance sur un PC, voir README.
 #
 # Avant le premier lancement (voir README) :
 #   mkdir -p data cookies && chown 1000:1000 data
@@ -33,31 +32,3 @@ services:
       # Toujours préfixer par 127.0.0.1 : sans lui, Docker ouvre le port sur
       # Internet en passant devant le pare-feu. Seul nginx doit le joindre.
       - "127.0.0.1:3012:3012"
-
-  telechargement:
-    build: .
-    container_name: telechargement-yt
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3015/api/session', {signal: AbortSignal.timeout(3000)}).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
-    command: ["node", "server/telechargement.js"]
-    environment:
-      PORT: 3015
-      # Dans le même dossier data que le quiz, sous-dossier à part.
-      DATA_DIR: /data/telechargements
-      MOT_DE_PASSE: ${TELECHARGEMENT_MOT_DE_PASSE:-}
-      CONSERVATION_JOURS: ${CONSERVATION_JOURS:-7}
-      # Le pont vers le quiz, par le réseau interne de Docker.
-      QUIZ_URL: http://quiz-pub:3012
-      QUIZ_MOT_DE_PASSE: ${MOT_DE_PASSE:-}
-      YTDLP_COOKIES: /cookies/cookies.txt
-      YTDLP_PARTAGE: /data/.yt-dlp/yt-dlp
-    volumes:
-      - ./data:/data
-      - ./cookies:/cookies:ro
-    ports:
-      - "127.0.0.1:3015:3015"

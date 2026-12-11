@@ -33,7 +33,7 @@ if disponible free; then free -h 2>&1 || true; fi
 
 titre "Ports à l'écoute"
 if disponible ss; then
-  ss -ltn 2>&1 | grep -E '(^State|:80[[:space:]]|:443[[:space:]]|:3012[[:space:]]|:3013[[:space:]]|:3014[[:space:]]|:3015[[:space:]])' || true
+  ss -ltn 2>&1 | grep -E '(^State|:80[[:space:]]|:443[[:space:]]|:3012[[:space:]]|:3013[[:space:]]|:3014[[:space:]])' || true
 fi
 
 titre "Tests HTTP locaux et publics"
@@ -41,7 +41,7 @@ if ! disponible curl; then
   echo "curl introuvable : tests HTTP ignorés"
   exit 0
 fi
-for entree in "quizpub.soleiljaune.be:3012" "telechargement.soleiljaune.be:3015" "montage.soleiljaune.be:3013"; do
+for entree in "quizpub.soleiljaune.be:3012" "montage.soleiljaune.be:3013"; do
   domaine="${entree%:*}"
   port="${entree##*:}"
   echo "--- $domaine (port $port)"

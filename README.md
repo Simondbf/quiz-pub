@@ -15,9 +15,14 @@ Les vidéos produites sont en MP4 (H.264 et AAC), lisibles partout et dans Resol
 
 ## Le YT téléchargeur
 
-Le même dépôt fait tourner un second site, **YT téléchargeur**
-(`telechargement.soleiljaune.be`), pour qui veut seulement récupérer une vidéo
-ou une musique, sans publicité ni pistage :
+Le même dépôt contient un second site, **YT téléchargeur**, pour qui veut
+seulement récupérer une vidéo ou une musique, sans publicité ni pistage.
+
+**Il ne tourne plus sur le VPS** (retiré le 11 décembre 2026) : YouTube bloque
+l'adresse du serveur (« confirmez que vous n'êtes pas un robot »). Il se lance
+sur un PC, dont la connexion de particulier n'est pas bloquée : Node, ffmpeg et
+`yt-dlp.exe` officiel, puis
+`set PORT=3015& set HOTE=127.0.0.1& set YTDLP=chemin\yt-dlp.exe& set MAJ_YTDLP=1& node server\telechargement.js`.
 
 - on colle un lien (YouTube, ou l'un du millier d'autres sites que connaît yt-dlp : TikTok, Instagram, Vimeo, SoundCloud…) ; le site le lit tout seul et montre le titre, la chaîne, la durée et l'image ;
 - **Vidéo** : toutes les définitions proposées par la vidéo, de 360p à 4K (et 8K), avec leur poids approximatif. Jusqu'en 1080p, en H.264 lisible partout ; au-delà, en VP9 ;
@@ -38,10 +43,9 @@ Code : `server/telechargement.js`, `server/youtube.js` et `public-telechargement
 
 ## Installation sur le VPS
 
-Tout tourne dans Docker, deux conteneurs pour une même image : le quiz sur
-`127.0.0.1:3012`, le téléchargement sur `127.0.0.1:3015` ; nginx les publie.
+Tout tourne dans Docker : le quiz sur `127.0.0.1:3012` ; nginx le publie.
 Les commandes supposent le dossier `/root/quiz-pub` et les sous-domaines
-`quizpub.soleiljaune.be` et `telechargement.soleiljaune.be`.
+`quizpub.soleiljaune.be`.
 Ne touche pas au dossier `/root/compilationpub`, qui contient l'ancienne appli.
 
 ### 1. Les conteneurs
@@ -51,7 +55,7 @@ cd /root/quiz-pub
 mkdir -p data cookies
 chown 1000:1000 data           # les conteneurs n'ont pas les droits root
 docker compose up -d --build
-docker compose logs --tail 20  # « Quiz Pub écoute sur 0.0.0.0:3012 » et « YT téléchargeur écoute sur 0.0.0.0:3015 »
+docker compose logs --tail 20  # « Quiz Pub écoute sur 0.0.0.0:3012 »
 ```
 
 Sans rien d'autre, les deux sites sont sans mot de passe. Les réglages
@@ -61,8 +65,8 @@ Après un changement : `docker compose up -d`.
 
 ### 2. Les noms de domaine (Infomaniak)
 
-Dans la zone DNS de `soleiljaune.be`, ajoute deux enregistrements **A** vers
-`178.105.235.106` : `quizpub` et `telechargement`.
+Dans la zone DNS de `soleiljaune.be`, ajoute un enregistrement **A** vers
+`178.105.235.106` : `quizpub`.
 
 ### 3. nginx et le certificat
 
@@ -73,7 +77,7 @@ bash deploiement/nginx.sh
 ```
 
 Pour chacun des deux sites, le script installe la configuration nginx du dépôt
-(`deploiement/nginx.conf` et `deploiement/nginx-telechargement.conf`), obtient
+(`deploiement/nginx.conf`), obtient
 le certificat HTTPS au premier lancement, puis recharge nginx. Rien à
 créer à la main dans `/etc/nginx`. Si nginx refuse la configuration, l'ancienne
 est remise en place. Avant de demander le certificat, le script vérifie
