@@ -44,37 +44,19 @@ const api = async (chemin, { methode = 'GET', corps } = {}) => {
     headers: corps !== undefined ? { 'Content-Type': 'application/json' } : {},
     body: corps !== undefined ? JSON.stringify(corps) : undefined,
   });
-  if (r.status === 401 && !chemin.endsWith('/connexion')) { montrer('vue-connexion'); throw new ErreurApi('Connexion requise.'); }
   if (r.status === 204) return null;
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new ErreurApi(d.erreur || `Erreur ${r.status}`);
   return d;
 };
-const montrer = (vue) => { ['vue-connexion', 'vue-principale'].forEach((v) => { $(v).hidden = v !== vue; }); };
-
-/* ------------------------------ Connexion ------------------------------ */
-
-$('form-connexion').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('connexion-erreur').textContent = '';
-  try {
-    await api('/api/connexion', { methode: 'POST', corps: { motDePasse: $('mdp').value } });
-    $('mdp').value = '';
-    demarrer();
-  } catch (err) { $('connexion-erreur').textContent = err.message; }
-});
-$('deconnexion').addEventListener('click', async () => {
-  await api('/api/deconnexion', { methode: 'POST' }).catch(() => {});
-  montrer('vue-connexion');
-});
 
 /* ------------------------------ Analyse du lien ------------------------------ */
 
 const AUDIOS = [
-  { cle: 'mp3-320', nom: 'MP3 320 kbit/s', detail: 'la meilleure qualité en MP3', debit: 320 },
-  { cle: 'mp3-192', nom: 'MP3 192 kbit/s', detail: 'plus léger', debit: 192 },
-  { cle: 'mp3-128', nom: 'MP3 128 kbit/s', detail: 'le plus léger', debit: 128 },
-  { cle: 'm4a', nom: 'M4A', detail: 'qualité d\'origine, sans conversion', debit: null },
+  { cle: 'mp3-320', nom: 'MP3 320', detail: '', debit: 320 },
+  { cle: 'mp3-192', nom: 'MP3 192', detail: '', debit: 192 },
+  { cle: 'mp3-128', nom: 'MP3 128', detail: '', debit: 128 },
+  { cle: 'm4a', nom: 'M4A', detail: 'original', debit: null },
 ];
 const nomDefinition = (r) => ({ 4320: '8K', 2160: '4K', 1440: '2K', 1080: 'Full HD', 720: 'HD' })[r] || '';
 
@@ -89,7 +71,7 @@ const analyser = async (url) => {
   lienAnalyse = url;
   cacherResultats();
   $('lien-erreur').textContent = '';
-  $('lien-etat').textContent = 'Lecture du lien…';
+  $('lien-etat').textContent = 'Recherche…';
   $('analyser').disabled = true;
   try {
     const infos = await api('/api/analyse', { methode: 'POST', corps: { url } });
@@ -126,7 +108,7 @@ if (navigator.clipboard?.readText) {
     try {
       const texte = (await navigator.clipboard.readText()).trim();
       if (texte) { $('lien').value = texte; analyser(texte); }
-    } catch { annoncer('Le navigateur refuse l\'accès au presse-papiers : colle le lien à la main.'); }
+    } catch { annoncer('Presse-papiers inaccessible.'); }
   });
 }
 
@@ -146,8 +128,6 @@ const majMode = () => {
   const mode = modeChoisi();
   $('choix-video').hidden = mode !== 'video';
   $('choix-musique').hidden = mode !== 'musique';
-  const q = Number(document.querySelector('input[name=qualite]:checked')?.value);
-  $('note-video').hidden = !(mode === 'video' && q > 1080);
 };
 
 const afficherApercu = (v) => {
@@ -164,13 +144,12 @@ const afficherApercu = (v) => {
   const defaut = (v.qualites.find((q) => q.res <= 1080) || v.qualites[0])?.res;
   $('choix-video').replaceChildren(...(v.qualites.length
     ? v.qualites.map((q) => puce('qualite', q.res, `${q.res}p`,
-      [nomDefinition(q.res), taille(q.taille) ? `environ ${taille(q.taille)}` : ''].filter(Boolean).join(' · '), q.res === defaut))
-    : [puce('qualite', 'max', 'Meilleure qualité', 'celle que propose le site', true)]));
+      [nomDefinition(q.res), taille(q.taille) ? `~${taille(q.taille)}` : ''].filter(Boolean).join(' · '), q.res === defaut))
+    : [puce('qualite', 'max', 'Meilleure', '', true)]));
   $('choix-musique').replaceChildren(...AUDIOS.map((a, i) => {
     const poids = a.debit && v.duree ? (a.debit * 1000 / 8) * v.duree : a.cle === 'm4a' ? v.son?.taille : null;
-    return puce('audio', a.cle, a.nom, [a.detail, poids ? `environ ${taille(poids)}` : ''].filter(Boolean).join(' · '), i === 0);
+    return puce('audio', a.cle, a.nom, [a.detail, poids ? `~${taille(poids)}` : ''].filter(Boolean).join(' · '), i === 0);
   }));
-  document.querySelectorAll('input[name=qualite]').forEach((i) => i.addEventListener('change', majMode));
   $('extrait').open = false;
   $('extrait-debut').value = '';
   $('extrait-fin').value = '';
@@ -187,8 +166,8 @@ $('telecharger').addEventListener('click', async () => {
   if (!v) return;
   $('apercu-erreur').textContent = '';
   const debut = lireTemps($('extrait-debut').value), fin = lireTemps($('extrait-fin').value);
-  if (Number.isNaN(debut) || Number.isNaN(fin)) { $('apercu-erreur').textContent = 'Écris le début et la fin comme 1:30.'; return; }
-  if (debut !== null && fin !== null && fin <= debut) { $('apercu-erreur').textContent = 'La fin de l\'extrait doit venir après le début.'; return; }
+  if (Number.isNaN(debut) || Number.isNaN(fin)) { $('apercu-erreur').textContent = 'Format : 1:30.'; return; }
+  if (debut !== null && fin !== null && fin <= debut) { $('apercu-erreur').textContent = 'La fin doit venir après le début.'; return; }
   if (v.duree && ((debut ?? 0) >= v.duree || (fin !== null && fin > v.duree + 1))) { $('apercu-erreur').textContent = `La vidéo dure ${duree(v.duree)}.`; return; }
   const mode = modeChoisi();
   $('telecharger').disabled = true;
@@ -203,7 +182,6 @@ $('telecharger').addEventListener('click', async () => {
     $('lien').value = '';
     lienAnalyse = '';
     analyse = null;
-    annoncer('Téléchargement lancé : il apparaît plus bas.');
     await charger();
   } catch (err) { $('apercu-erreur').textContent = err.message; }
   $('telecharger').disabled = false;
@@ -212,12 +190,11 @@ $('telecharger').addEventListener('click', async () => {
 /* ------------------------------ Une playlist ------------------------------ */
 
 const FORMATS_LISTE = {
-  video: [['max', 'Meilleure qualité disponible'], ['2160', '4K 2160p au plus'], ['1080', '1080p au plus (lisible partout)'], ['720', '720p au plus'], ['480', '480p au plus']],
-  musique: AUDIOS.map((a) => [a.cle, `${a.nom}, ${a.detail}`]),
+  video: [['max', 'Meilleure'], ['2160', '4K max'], ['1080', '1080p max'], ['720', '720p max'], ['480', '480p max']],
+  musique: AUDIOS.map((a) => [a.cle, a.nom]),
 };
 const majFormatListe = () => {
   const mode = document.querySelector('input[name=ll-mode]:checked').value;
-  $('ll-format-libelle').textContent = mode === 'video' ? 'Définition' : 'Format';
   $('ll-format').replaceChildren(...FORMATS_LISTE[mode].map(([v, n]) => creer('option', { value: v, texte: n, selected: v === '1080' || v === 'mp3-320' })));
 };
 document.querySelectorAll('input[name=ll-mode]').forEach((i) => i.addEventListener('change', majFormatListe));
@@ -267,7 +244,7 @@ $('ll-telecharger').addEventListener('click', async () => {
   cacherResultats();
   $('lien').value = '';
   lienAnalyse = '';
-  annoncer(`${faits} téléchargement${faits > 1 ? 's' : ''} lancé${faits > 1 ? 's' : ''} : ils se font l'un après l'autre.`);
+  annoncer(`${faits} téléchargement${faits > 1 ? 's' : ''} lancé${faits > 1 ? 's' : ''}.`);
   charger().catch(() => {});
 });
 
@@ -277,36 +254,32 @@ let systeme = {};
 let minuterieSuivi = 0;
 
 const afficher = (liste) => {
-  $('vide').hidden = liste.length > 0;
   $('liste').replaceChildren(...liste.map((t) => {
-    const li = creer('li', { 'data-etat': t.etat, 'data-id': t.id });
-    const infos = [t.format, t.duree ? duree(t.duree) : '', t.taille ? taille(t.taille) : ''].filter(Boolean).join(', ');
-    const tete = creer('div', { class: 'tete' },
+    const enCours = t.etat === 'attente' || t.etat === 'telechargement';
+    const infos = [t.format, t.duree ? duree(t.duree) : '', t.taille ? taille(t.taille) : ''].filter(Boolean).join(' · ');
+    const li = creer('li', { 'data-etat': t.etat },
       t.miniature ? creer('img', { class: 'vignette', src: t.miniature, alt: '', loading: 'lazy', onerror: (ev) => ev.target.remove() }) : null,
       creer('div', { class: 'tete-texte' },
-        creer('p', { class: 'titre', texte: t.titre || t.url }),
+        creer('p', { class: 'titre', texte: t.titre || t.url, title: t.titre || t.url }),
         creer('p', { class: 'infos discret', texte: infos })));
-    li.append(tete);
-    if (t.etat === 'attente' || t.etat === 'telechargement') {
-      const p = t.tache?.progres ?? 0;
-      li.append(creer('div', { class: 'progres' },
-        creer('div', { class: 'barre-progres' }, creer('div', { style: `width:${Math.round(p * 100)}%` })),
-        creer('span', { class: 'discret', texte: t.etat === 'attente' ? 'En attente…' : `${t.tache?.message || 'Téléchargement'} (${Math.round(p * 100)} %)` })));
-    }
-    if (t.etat === 'erreur') li.append(creer('p', { class: 'message erreur', texte: t.message }));
     const actions = creer('div', { class: 'actions' });
     if (t.etat === 'pret') {
-      actions.append(creer('a', { class: 'bouton principal', href: `/fichiers/${t.id}`, texte: 'Enregistrer' }));
-      if (t.mode === 'video' && systeme.quiz) {
-        actions.append(creer('button', { class: 'bouton', type: 'button', texte: t.quiz ? 'Renvoyer au quiz' : 'Envoyer au quiz', onclick: (ev) => envoyerAuQuiz(t, ev.currentTarget) }));
-      }
+      // L'appli range « Enregistrer » dans Téléchargements ; « sous » ouvre la fenêtre de Windows.
+      actions.append(
+        creer('a', { class: 'bouton principal', href: `/fichiers/${t.id}`, texte: 'Enregistrer' }),
+        creer('a', { class: 'bouton', href: `/fichiers/${t.id}?sous=1`, texte: 'Enregistrer sous…' }));
     }
-    if (t.etat === 'erreur') {
-      actions.append(creer('button', { class: 'bouton', type: 'button', texte: 'Réessayer', onclick: () => reessayer(t) }));
-    }
-    actions.append(creer('button', { class: 'bouton danger', type: 'button', texte: t.etat === 'telechargement' || t.etat === 'attente' ? 'Annuler' : 'Supprimer', onclick: () => supprimer(t) }));
+    if (t.etat === 'erreur') actions.append(creer('button', { class: 'bouton', type: 'button', texte: 'Réessayer', onclick: () => reessayer(t) }));
+    actions.append(creer('button', { class: 'bouton danger', type: 'button', texte: enCours ? 'Annuler' : 'Supprimer', 'aria-label': `${enCours ? 'Annuler' : 'Supprimer'} ${t.titre || ''}`, onclick: () => supprimer(t) }));
     li.append(actions);
-    if (t.quiz) li.append(creer('p', { class: 'envoye', texte: 'Envoyée au quiz.' }));
+    if (enCours) {
+      const p = t.tache?.progres ?? 0;
+      const barre = creer('progress', { max: '1', 'aria-label': 'Progression' });
+      if (t.etat === 'telechargement') barre.value = p;
+      li.append(creer('div', { class: 'progres' }, barre,
+        creer('span', { texte: t.etat === 'attente' ? 'En attente' : `${Math.round(p * 100)} %` })));
+    }
+    if (t.etat === 'erreur') li.append(creer('p', { class: 'message erreur', texte: t.message }));
     return li;
   }));
 };
@@ -319,7 +292,7 @@ const charger = async () => {
 };
 
 const supprimer = async (t) => {
-  if (!confirm(`Supprimer « ${t.titre || t.url} » du serveur ?`)) return;
+  if (!confirm(`Supprimer « ${t.titre || t.url} » ?`)) return;
   try { await api(`/api/telechargements/${t.id}`, { methode: 'DELETE' }); } catch (err) { annoncer(err.message); }
   charger().catch(() => {});
 };
@@ -332,25 +305,12 @@ const reessayer = async (t) => {
   charger().catch(() => {});
 };
 
-const envoyerAuQuiz = async (t, bouton) => {
-  bouton.disabled = true;
-  bouton.textContent = 'Envoi au quiz…';
-  try {
-    await api(`/api/telechargements/${t.id}/quiz`, { methode: 'POST' });
-    annoncer('Vidéo envoyée au quiz : elle s\'analyse là-bas.');
-  } catch (err) { annoncer(err.message); }
-  charger().catch(() => {});
-};
-
 /* ------------------------------ yt-dlp ------------------------------ */
 
-const afficherSysteme = () => {
-  $('version').textContent = `Moteur : yt-dlp ${systeme.ytdlp || 'introuvable'}${systeme.cookies ? ', cookies YouTube fournis' : ''}.`;
-  $('conservation').textContent = `Les fichiers restent ${systeme.conservationJours} jours sur le serveur, puis sont effacés.`;
-};
+const afficherSysteme = () => { $('version').textContent = `yt-dlp ${systeme.ytdlp || 'introuvable'}`; };
 $('maj').addEventListener('click', async () => {
   $('maj').disabled = true;
-  $('maj-message').textContent = 'Mise à jour de yt-dlp…';
+  $('version').textContent = 'Mise à jour…';
   try {
     const t = await api('/api/systeme/maj-ytdlp', { methode: 'POST' });
     let etat = t;
@@ -358,25 +318,20 @@ $('maj').addEventListener('click', async () => {
       await new Promise((r) => setTimeout(r, 1000));
       etat = await api(`/api/taches/${t.id}`);
     }
-    $('maj-message').textContent = etat.etat === 'finie' ? (etat.resultat?.message || 'yt-dlp est à jour.') : (etat.erreur || 'Mise à jour impossible.');
+    annoncer(etat.etat === 'finie' ? 'yt-dlp est à jour.' : (etat.erreur || 'Mise à jour impossible.'));
     systeme = await api('/api/systeme');
-    afficherSysteme();
-  } catch (err) { $('maj-message').textContent = err.message; }
+  } catch (err) { annoncer(err.message); }
+  afficherSysteme();
   $('maj').disabled = false;
 });
 
 /* ------------------------------ Démarrage ------------------------------ */
 
 const demarrer = async () => {
-  let session;
-  try { session = await api('/api/session'); } catch { return; }
-  $('deconnexion').hidden = session.motDePasse === false;
-  if (!session.connecte) return montrer('vue-connexion');
-  montrer('vue-principale');
   try {
     systeme = await api('/api/systeme');
     afficherSysteme();
     await charger();
-  } catch (err) { if (err.message !== 'Connexion requise.') annoncer(err.message); }
+  } catch (err) { annoncer(err.message); }
 };
 demarrer();
