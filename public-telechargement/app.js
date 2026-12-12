@@ -102,15 +102,6 @@ $('lien').addEventListener('input', () => {
   if (!/^https?:\/\/\S+\.\S+/.test(url) || url === lienAnalyse) return;
   minuterieCollage = setTimeout(() => analyser(url), 450);
 });
-if (navigator.clipboard?.readText) {
-  $('coller').hidden = false;
-  $('coller').addEventListener('click', async () => {
-    try {
-      const texte = (await navigator.clipboard.readText()).trim();
-      if (texte) { $('lien').value = texte; analyser(texte); }
-    } catch { annoncer('Presse-papiers inaccessible.'); }
-  });
-}
 
 /* ------------------------------ Une vidéo ------------------------------ */
 
